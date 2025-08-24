@@ -1,0 +1,207 @@
+<!doctype html>
+
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PyMini Stories – Épisode 1 : Le Robot qui apprend</title>
+  <style>
+    :root{
+      --bg:#0f1221;--panel:#171a2b;--ink:#e8ebff;--muted:#9aa3c7;--accent:#7cf6d6;--accent2:#ffd166;
+      --ok:#61d095;--err:#ff6b6b;--cta:#8ec5ff;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(180deg,#0b0e1a,#13172a);color:var(--ink);font:16px/1.5 system-ui,Segoe UI,Roboto,Helvetica,Arial}
+    .wrap{max-width:1100px;margin:auto;padding:24px}
+    h1{font-size:clamp(1.3rem,2.6vw,2rem);margin:0 0 8px}
+    .tag{display:inline-block;padding:.2rem .5rem;border:1px solid #2a2f4a;border-radius:999px;color:var(--muted);font-size:.8rem}
+    .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-top:18px}
+    .panel{background:var(--panel);border:1px solid #242947;border-radius:16px;box-shadow:0 6px 30px rgba(0,0,0,.25)}
+    .panel h2{margin:0;padding:14px 16px;border-bottom:1px solid #242947;font-size:1rem;color:var(--muted)}
+    .stage{position:relative;height:380px;border-radius:16px;overflow:hidden}
+    .sky{position:absolute;inset:0;background:radial-gradient(120% 100% at 50% -10%,#253061,transparent 60%),linear-gradient(180deg,#1a2142,#101325)}
+    .ground{position:absolute;inset:auto 0 0 0;height:35%;background:linear-gradient(180deg,#1e8f7a,#116c5e)}
+    .road{position:absolute;left:4%;right:4%;bottom:22%;height:20%;background:linear-gradient(180deg,#0e0f18,#262a3f);border-radius:12px;border:1px solid #2a2f4a}
+    .bubble{position:absolute;left:calc(var(--x,50%) - 120px);top:calc(var(--y,32%) - 120px);width:240px;background:#fff;color:#000;border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:.95rem;transform-origin:0 100%;}
+    .bubble::after{content:"";position:absolute;left:20px;bottom:-14px;border:8px solid transparent;border-top-color:#fff}
+    .hud{position:absolute;right:10px;top:10px;display:flex;gap:8px}
+    .pill{padding:.2rem .55rem;border-radius:999px;border:1px solid #2a2f4a;background:#11142a;color:#9aa3c7;font-size:.78rem}
+    /* Hero (SVG) */
+    .hero{position:absolute;bottom:28%;left:5%;width:120px;height:auto;transition:transform .25s ease}
+    .hero[data-face="right"]{transform:scaleX(1)}
+    .hero[data-face="left"]{transform:scaleX(-1)}
+    .hero .blink{animation:blink 4s infinite}
+    @keyframes blink{0%,92%,100%{opacity:1}94%,96%{opacity:0}}
+    .btns{display:flex;gap:10px;padding:12px 14px;border-top:1px solid #242947;flex-wrap:wrap}
+    button{background:var(--cta);color:#071022;border:0;border-radius:10px;padding:.6rem .9rem;font-weight:600;cursor:pointer}
+    button.secondary{background:#232948;color:#c9d2ff;border:1px solid #2d365c}
+    button:disabled{opacity:.55;cursor:not-allowed}
+    /* Editor */
+    .editor{display:flex;flex-direction:column;height:100%}
+    .editor .body{display:grid;grid-template-rows:auto minmax(210px,1fr) auto;gap:10px;padding:12px}
+    textarea{width:100%;height:240px;resize:vertical;border-radius:12px;background:#0c0f1f;border:1px solid #232948;color:#e9ecff;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;font-size:.95rem}
+    .console{height:140px;background:#0b0e1d;border:1px solid #232948;border-radius:12px;padding:10px;font-family:ui-monospace,Consolas,monospace;overflow:auto;white-space:pre-wrap}
+    .console.good{outline:2px solid var(--ok)}
+    .console.bad{outline:2px solid var(--err)}
+    .step{padding:10px 14px;border-bottom:1px dashed #2a2f4a}
+    .step:last-child{border-bottom:0}
+    .step .title{font-weight:700}
+    .done{color:var(--ok)}
+    .locked{opacity:.7}
+    .footer{color:var(--muted);font-size:.9rem;margin-top:16px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}.stage{height:340px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>PyMini Stories – Épisode 1 <span class="tag">HTML + Python (Skulpt)</span></h1>
+    <div class="grid">
+      <!-- STAGE / HISTOIRE -->
+      <section class="panel">
+        <h2>🎬 Scène</h2>
+        <div class="stage" id="stage">
+          <div class="sky"></div>
+          <div class="ground"></div>
+          <div class="road"></div>
+          <div class="hud">
+            <div class="pill" id="mission-pill">Mission 1/3</div>
+            <div class="pill" id="lang-pill">FR</div>
+          </div>
+          <!-- Bulle de dialogue -->
+          <div class="bubble" id="bubble" style="--x:16%;--y:35%">👋 Bonjour ! Je suis <b>PyMini‑Bot</b>. Fais‑moi parler et je t'accompagne !</div>
+          <!-- Personnage -->
+          <svg class="hero" id="hero" viewBox="0 0 200 200" aria-label="pymini bot" data-face="right">
+            <defs>
+              <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#7cf6d6"/>
+                <stop offset="100%" stop-color="#4ae1ff"/>
+              </linearGradient>
+            </defs>
+            <circle cx="100" cy="86" r="54" fill="url(#g1)" stroke="#0f2740" stroke-width="5"/>
+            <rect x="70" y="130" width="60" height="30" rx="10" fill="#20263f"/>
+            <circle cx="82" cy="80" r="7" fill="#0b1429"/>
+            <circle cx="118" cy="80" r="7" fill="#0b1429"/>
+            <rect class="blink" x="75" y="76" width="14" height="3" fill="#7cf6d6"/>
+            <rect class="blink" x="111" y="76" width="14" height="3" fill="#7cf6d6"/>
+            <path d="M80,102 Q100,116 120,102" fill="none" stroke="#ffd166" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="btns">
+          <button class="secondary" id="btn-prev" disabled>◀ Scène précédente</button>
+          <button id="btn-next" disabled>Scène suivante ▶</button>
+        </div>
+        <div class="footer">Astuce : clique « Exécuter » après avoir modifié le code. Chaque mission débloque la suivante.</div>
+      </section><!-- EDITEUR / MISSIONS -->
+  <section class="panel editor">
+    <h2>💻 Code Python</h2>
+    <div class="body">
+      <div id="steps">
+        <div class="step" id="s1"><span class="title">Mission 1 :</span> Faire parler le robot avec <code>say("Bonjour PyMini!")</code> <span class="state"></span></div>
+        <div class="step locked" id="s2"><span class="title">Mission 2 :</span> Le faire avancer de 5 pas avec une boucle <code>for</code> <span class="state"></span></div>
+        <div class="step locked" id="s3"><span class="title">Mission 3 :</span> Le faire revenir et dire au revoir en une seule fonction <code>move_back()</code> + <code>say()</code> <span class="state"></span></div>
+      </div>
+      <textarea id="code" spellcheck="false"># PyMini Stories – Épisode 1
+
+Utilise les fonctions: say(text), move(), move_back(steps=1)
+
+Essaye: change le texte, la boucle, le nombre de pas 👇
+
+👉 Écris ici
+
+say("Bonjour PyMini!") for i in range(5): move() move_back(5) say("Au revoir!") </textarea> <div> <button id="run">▶ Exécuter</button> <button class="secondary" id="reset">↺ Réinitialiser</button> </div> <div class="console" id="console" aria-live="polite">Console prête…</div> </div> </section> </div>
+
+<p class="footer">Fabriqué pour Laetitia — PyMini version web. Tu peux dupliquer ce fichier pour créer d'autres épisodes (changements d'arrière‑plan, personnages, nouvelles commandes).</p>
+
+  </div>  <!-- Skulpt: Python en navigateur -->  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>  <script>
+    // --- Scène & acteurs ---
+    const hero = document.getElementById('hero');
+    const bubble = document.getElementById('bubble');
+    const consoleEl = document.getElementById('console');
+    const missionPill = document.getElementById('mission-pill');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const steps = [
+      { id:'s1', check: (ctx)=> ctx.said.some(t=> /bonjour pymini!/i.test(t)), onWin(){ sayJS('Super ! ✨'); } },
+      { id:'s2', check: (ctx)=> ctx.moves >= 5, onWin(){ sayJS('Je marche ! 👣'); } },
+      { id:'s3', check: (ctx)=> ctx.movedBack >= 5 && ctx.said.some(t=> /au revoir/i.test(t)), onWin(){ sayJS('À bientôt ! 👋'); } },
+    ];
+    let sceneIndex = 0;
+    let ctx = { x: 0, moves:0, movedBack:0, said:[] };
+
+    function setHeroX(x){
+      ctx.x = Math.max(0, Math.min(820, x));
+      hero.style.left = (5 + ctx.x/10) + '%';
+    }
+    function moveJS(steps=1){ setHeroX(ctx.x + 40*Number(steps)); hero.dataset.face = 'right'; }
+    function moveBackJS(steps=1){ setHeroX(ctx.x - 40*Number(steps)); hero.dataset.face = 'left'; }
+    function sayJS(text){ bubble.textContent = text; }
+
+    // --- Console helpers ---
+    function log(out, good){
+      consoleEl.textContent = out;
+      consoleEl.classList.toggle('good', !!good);
+      consoleEl.classList.toggle('bad', !good);
+    }
+
+    // --- Missions UI ---
+    function updateMissions(){
+      steps.forEach((s, i)=>{
+        const el = document.getElementById(s.id);
+        const done = i < sceneIndex;
+        el.classList.toggle('locked', !done && i!==sceneIndex);
+        el.querySelector('.state').textContent = done ? ' ✓' : (i===sceneIndex ? ' (en cours)' : '');
+      });
+      missionPill.textContent = `Mission ${sceneIndex+1}/${steps.length}`;
+      btnPrev.disabled = sceneIndex === 0;
+      btnNext.disabled = sceneIndex >= steps.length-1;
+    }
+
+    btnPrev.addEventListener('click', ()=>{ if(sceneIndex>0){ sceneIndex--; updateMissions(); } });
+    btnNext.addEventListener('click', ()=>{ if(sceneIndex<steps.length-1){ sceneIndex++; updateMissions(); } });
+
+    // --- Skulpt bridge: expose move(), move_back(), say() à Python ---
+    function builtinMove(args){ const n = args.length? Sk.ffi.toJs(args[0]) : 1; ctx.moves += Number(n); moveJS(n); return Sk.builtin.none.none$; }
+    function builtinMoveBack(args){ const n = args.length? Sk.ffi.toJs(args[0]) : 1; ctx.movedBack += Number(n); moveBackJS(n); return Sk.builtin.none.none$; }
+    function builtinSay(args){ const t = args.length? String(Sk.ffi.toJs(args[0])) : ""; ctx.said.push(t); sayJS(t); return Sk.builtin.none.none$; }
+
+    function outf(text){ consoleEl.textContent += String(text); }
+    function builtinPrint(args){
+      const text = args.map(a=> String(Sk.ffi.toJs(a))).join(' ');
+      outf(text + "\n");
+      return Sk.builtin.none.none$;
+    }
+
+    function resetScene(){ ctx = { x:0, moves:0, movedBack:0, said:[] }; setHeroX(0); sayJS('Repartons du début. 🚀'); consoleEl.textContent = 'Console prête…'; consoleEl.classList.remove('good','bad'); sceneIndex = 0; updateMissions(); }
+
+    document.getElementById('reset').addEventListener('click', resetScene);
+
+    async function runPython(){
+      const code = document.getElementById('code').value;
+      consoleEl.textContent = '';
+      Sk.configure({output: outf, read: builtinRead});
+      // Injecte nos fonctions dans le module __main__
+      Sk.builtins.print = new Sk.builtin.func(builtinPrint);
+      Sk.builtins.say = new Sk.builtin.func(function(){ return builtinSay(arguments); });
+      Sk.builtins.move = new Sk.builtin.func(function(){ return builtinMove(arguments); });
+      Sk.builtins.move_back = new Sk.builtin.func(function(){ return builtinMoveBack(arguments); });
+      try{
+        await Sk.misceval.asyncToPromise(()=> Sk.importMainWithBody('<stdin>', false, code, true));
+        // Vérifie la mission en cours
+        const ok = steps[sceneIndex].check(ctx);
+        if(ok){ steps[sceneIndex].onWin?.(); sceneIndex++; updateMissions(); log('✅ Mission réussie !', true); }
+        else { log('ℹ️ Code exécuté. Essaie d\'atteindre l\'objectif de la mission.', true); }
+      }catch(err){ log('❌ Erreur: ' + err.toString(), false); }
+    }
+
+    document.getElementById('run').addEventListener('click', runPython);
+
+    function builtinRead(x){
+      if(Sk.builtinFiles === undefined || Sk.builtinFiles["files"][x] === undefined){ throw 'Fichier introuvable: ' + x; }
+      return Sk.builtinFiles["files"][x];
+    }
+
+    // init
+    updateMissions(); setHeroX(0);
+  </script></body>
+</html>
